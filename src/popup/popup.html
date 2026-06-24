@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>划词记单词 - 设置</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>📖 划词记单词</h1>
+      <p class="subtitle">一键收藏到 Notion</p>
+    </header>
+
+    <form id="settings-form">
+      <!-- Notion Token -->
+      <div class="form-group">
+        <label for="notion-token">Notion Integration Token</label>
+        <input
+          type="password"
+          id="notion-token"
+          placeholder="ntn_xxxxxxxxxxxx"
+          autocomplete="off"
+        />
+        <p class="hint">
+          前往
+          <a href="https://www.notion.so/my-integrations" target="_blank" rel="noopener">
+            notion.so/my-integrations
+          </a>
+          创建 Internal Integration 并复制 Token
+        </p>
+      </div>
+
+      <!-- 数据库 ID -->
+      <div class="form-group">
+        <label for="database-id">数据库 ID</label>
+        <input
+          type="text"
+          id="database-id"
+          placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+          autocomplete="off"
+        />
+        <p class="hint">
+          打开 Notion 数据库页面，从 URL 中复制数据库 ID<br />
+          ⚠️ 记得将数据库分享给你的 Integration
+        </p>
+      </div>
+
+      <!-- 词典开关 -->
+      <div class="form-group switch-group">
+        <label for="enable-dict">自动查询英文释义</label>
+        <label class="switch">
+          <input type="checkbox" id="enable-dict" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <!-- 操作按钮 -->
+      <div class="actions">
+        <button type="button" id="test-btn" class="btn btn-outline">
+          测试连接
+        </button>
+        <button type="submit" class="btn btn-primary">保存设置</button>
+      </div>
+
+      <!-- 状态提示 -->
+      <div id="status" class="status" aria-live="polite"></div>
+    </form>
+
+    <!-- 数据库字段说明 -->
+    <details class="field-guide">
+      <summary>📋 Notion 数据库字段要求</summary>
+      <table>
+        <thead>
+          <tr><th>字段名</th><th>类型</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>单词</td><td>标题 (Title)</td><td>必需，划选的单词</td></tr>
+          <tr><td>释义</td><td>富文本</td><td>自动查询或手动填写</td></tr>
+          <tr><td>例句</td><td>富文本</td><td>划词所在句子</td></tr>
+          <tr><td>来源网址</td><td>URL</td><td>记录单词出处</td></tr>
+          <tr><td>来源页面标题</td><td>富文本</td><td>方便回溯上下文</td></tr>
+          <tr><td>添加时间</td><td>日期</td><td>自动填当前时间</td></tr>
+          <tr><td>复习状态</td><td>单选</td><td>选项：未复习 / 已复习</td></tr>
+        </tbody>
+      </table>
+    </details>
+  </div>
+
+  <script type="module" src="popup.ts"></script>
+</body>
+</html>

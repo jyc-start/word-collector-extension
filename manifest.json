@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "划词记单词",
+  "description": "划选英文单词，一键收藏到 Notion 数据库",
+  "version": "1.0.0",
+  "icons": {
+    "16": "public/icon16.png",
+    "48": "public/icon48.png",
+    "128": "public/icon128.png"
+  },
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": [
+    "https://api.notion.com/*",
+    "https://api.dictionaryapi.dev/*",
+    "https://dict.youdao.com/*",
+    "https://translate.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background/index.ts",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["src/content/index.ts"],
+      "css": []
+    }
+  ],
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "划词记单词"
+  }
+}

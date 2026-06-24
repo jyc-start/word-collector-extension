@@ -1,0 +1,1 @@
+const s={notionToken:"",databaseId:"",enableDictionary:!0},t="word_collector_settings";async function n(){const o=(await chrome.storage.local.get(t))[t];return o?{...s,...o}:{...s}}async function a(e){await chrome.storage.local.set({[t]:e})}export{n as g,a as s};
