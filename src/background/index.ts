@@ -1,6 +1,6 @@
 import type { MessageRequest, MessageResponse } from "../types";
 import { getSettings } from "../storage";
-import { lookupWord, translateText } from "./dictionary";
+import { lookupWord, translateText, getRelatedWords } from "./dictionary";
 import { saveToNotion, testConnection } from "./notion";
 
 /**
@@ -52,13 +52,13 @@ async function handleSaveWord(
     };
   }
 
-  // 可选：查询词典（获取发音和中文释义）
+  // 1. 查询词典（获取发音和中文释义）
   let dictResult = null;
   if (settings.enableDictionary) {
     dictResult = await lookupWord(message.data.word);
   }
 
-  // 自动翻译例句，并将中英文拼接
+  // 2. 自动翻译例句，并将中英文以 "\n翻译：" 拼接
   let originalSentence = message.data.sentence;
   let translatedSentence = "";
   if (originalSentence) {
@@ -70,7 +70,7 @@ async function handleSaveWord(
   }
 
   const finalSentence = translatedSentence
-    ? `${originalSentence}\n${translatedSentence}`
+    ? `${originalSentence}\n翻译：${translatedSentence}`
     : originalSentence;
 
   const finalWordData = {
@@ -78,11 +78,21 @@ async function handleSaveWord(
     sentence: finalSentence,
   };
 
+  // 3. 获取相关词汇（同根词/形近词）
+  let relatedWords = "";
+  try {
+    relatedWords = await getRelatedWords(message.data.word);
+  } catch (err) {
+    console.error("[划词记单词] 获取相关词汇失败:", err);
+  }
+
+  // 4. 保存到 Notion
   await saveToNotion(
     settings.notionToken,
     settings.databaseId,
     finalWordData,
-    dictResult
+    dictResult,
+    relatedWords
   );
 
   return { success: true };

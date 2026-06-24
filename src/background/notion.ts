@@ -26,6 +26,122 @@ function backoffDelay(attempt: number): Promise<void> {
 }
 
 /**
+ * 构造带有发音超链接的释义富文本块
+ */
+function buildDefinitionRichText(
+  dictResult: DictionaryResult | null,
+  word: string
+): any[] {
+  const blocks: any[] = [];
+  const encWord = encodeURIComponent(word);
+
+  // 1. 添加音标
+  if (dictResult?.phonetic) {
+    blocks.push({
+      text: { content: `${dictResult.phonetic}   ` },
+    });
+  }
+
+  // 2. 添加美音/英音发音链接
+  blocks.push({
+    text: {
+      content: "🔊美音 ",
+      link: { url: `https://dict.youdao.com/dictvoice?type=0&audio=${encWord}` },
+    },
+    annotations: {
+      color: "blue",
+    },
+  });
+
+  blocks.push({
+    text: {
+      content: "🔊英音",
+      link: { url: `https://dict.youdao.com/dictvoice?type=1&audio=${encWord}` },
+    },
+    annotations: {
+      color: "blue",
+    },
+  });
+
+  // 3. 添加换行和释义文本
+  if (dictResult?.definitions) {
+    blocks.push({
+      text: { content: `\n${dictResult.definitions}` },
+    });
+  }
+
+  // 截断各部分的文本长度防止超出 Notion 限制
+  return blocks.map((b) => ({
+    ...b,
+    text: {
+      ...b.text,
+      content: truncateText(b.text.content, 2000),
+    },
+  }));
+}
+
+/**
+ * 在例句中自动检索并加粗高亮划选的单词，同时拼接中文翻译
+ */
+function buildSentenceRichText(sentence: string, word: string): any[] {
+  const delimiter = "\n翻译：";
+  const parts = sentence.split(delimiter);
+  const original = parts[0];
+  const translation = parts[1];
+
+  const blocks: any[] = [];
+
+  if (original && word) {
+    const escapedWord = word.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&");
+    const regex = new RegExp(`\\b(${escapedWord})\\b`, "gi");
+    let lastIndex = 0;
+    let match;
+
+    while ((match = regex.exec(original)) !== null) {
+      if (match.index > lastIndex) {
+        blocks.push({
+          text: { content: original.substring(lastIndex, match.index) },
+        });
+      }
+      blocks.push({
+        text: { content: match[1] },
+        annotations: {
+          bold: true,
+          color: "purple",
+        },
+      });
+      lastIndex = regex.lastIndex;
+    }
+
+    if (lastIndex < original.length) {
+      blocks.push({
+        text: { content: original.substring(lastIndex) },
+      });
+    }
+
+    if (blocks.length === 0) {
+      blocks.push({ text: { content: original } });
+    }
+  } else {
+    blocks.push({ text: { content: original || "" } });
+  }
+
+  if (translation) {
+    blocks.push({
+      text: { content: `\n翻译：${translation}` },
+    });
+  }
+
+  return blocks.map((b) => ({
+    ...b,
+    text: {
+      ...b.text,
+      content: truncateText(b.text.content, 2000),
+    },
+  }));
+}
+
+/**
  * 将单词数据写入 Notion 数据库
  * 处理 429 限流（指数退避重试）、401/404 错误提示
  */
@@ -33,18 +149,9 @@ export async function saveToNotion(
   token: string,
   databaseId: string,
   wordData: WordData,
-  dictResult: DictionaryResult | null
+  dictResult: DictionaryResult | null,
+  relatedWords: string
 ): Promise<void> {
-  // 构造释义富文本：合并音标和释义
-  const definitionParts: string[] = [];
-  if (dictResult?.phonetic) {
-    definitionParts.push(dictResult.phonetic);
-  }
-  if (dictResult?.definitions) {
-    definitionParts.push(dictResult.definitions);
-  }
-  const definitionText = definitionParts.join("\n") || "";
-
   const body = {
     parent: { database_id: databaseId },
     properties: {
@@ -52,11 +159,14 @@ export async function saveToNotion(
         title: [{ text: { content: wordData.word } }],
       },
       释义: {
-        rich_text: [{ text: { content: truncateText(definitionText, 2000) } }],
+        rich_text: buildDefinitionRichText(dictResult, wordData.word),
       },
       例句: {
+        rich_text: buildSentenceRichText(wordData.sentence, wordData.word),
+      },
+      相关词汇: {
         rich_text: [
-          { text: { content: truncateText(wordData.sentence, 2000) } },
+          { text: { content: truncateText(relatedWords, 2000) } },
         ],
       },
       来源网址: {
@@ -178,13 +288,13 @@ export async function testConnection(
     }
   }
 
-  // 2. 检查并添加缺失的属性
+  // 2. 检查并添加缺失的属性，按预想的排列顺序定义
   const requiredProps: any = {
-    "释义": { rich_text: {} },
     "例句": { rich_text: {} },
+    "释义": { rich_text: {} },
+    "相关词汇": { rich_text: {} },
     "来源网址": { url: {} },
     "来源页面标题": { rich_text: {} },
-    "添加时间": { date: {} },
     "复习状态": {
       select: {
         options: [
@@ -193,6 +303,7 @@ export async function testConnection(
         ],
       },
     },
+    "添加时间": { date: {} },
   };
 
   for (const [name, config] of Object.entries(requiredProps)) {
